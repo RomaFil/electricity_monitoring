@@ -406,17 +406,38 @@ def api_daily(source: str = "home", days: int = 7, week: int = 0, c=Depends(con)
     return out
 
 
+SENSOR_GAP_S = 1800  # the village chart breaks a line after this long without readings
+CHART_POINTS = 600
+
+
+def _thin_sensor_rows(rows, since: float, now: float):
+    """About 600 rows at most: the first one of every equal time slot, plus the newest. Also returns the
+    longest distance between two rows that the chart still joins: on long ranges the rows are over an hour
+    apart, which must not read as a hole in the data."""
+    slot = (now - since) / CHART_POINTS
+    out, taken = [], None
+    for r in rows:
+        i = int((r["ts"] - since) // slot)
+        if i != taken:
+            out.append(r)
+            taken = i
+    if rows and out[-1]["ts"] != rows[-1]["ts"]:
+        out.append(rows[-1])
+    return out, SENSOR_GAP_S + slot
+
+
 @app.get("/api/sensors")
 def api_sensors(hours: float = 24, c=Depends(con)):
     """Village temperature / humidity / pressure for the chart, plus the outdoor temperature (Open-Meteo)."""
     now = time.time()
     since = now - max(1.0, min(hours, 24 * 92)) * 3600
     rows = c.execute("SELECT ts, t, h, p FROM sensor_samples WHERE ts>=? ORDER BY ts", (since,)).fetchall()
-    step = max(1, len(rows) // 600)
+    thinned, gap = _thin_sensor_rows(rows, since, now)
     last = c.execute("SELECT ts, t, h, p FROM sensor_samples ORDER BY ts DESC LIMIT 1").fetchone()
     out = c.execute("SELECT ts, t FROM outdoor_samples WHERE ts>=? ORDER BY ts", (since,)).fetchall()
     out_last = c.execute("SELECT ts, t FROM outdoor_samples ORDER BY ts DESC LIMIT 1").fetchone()
-    return {"from": since, "to": now, "rows": [dict(r) for r in rows[::step]], "last": dict(last) if last else None,
+    return {"from": since, "to": now, "gap": gap, "rows": [dict(r) for r in thinned],
+            "last": dict(last) if last else None,
             "outdoor": [dict(r) for r in out[::max(1, len(out) // 600)]],
             "outdoor_last": dict(out_last) if out_last else None}
 

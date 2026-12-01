@@ -714,7 +714,7 @@ function renderEnv(r) {
   const ts = rows.flatMap(x => [x.t, x.out]).filter(v => v != null);
   const tmin = ts.length ? Math.floor(Math.min(...ts) - 1) : 0;
   const tmax = ts.length ? tmin + 4 * Math.ceil((Math.max(...ts) + 1 - tmin) / 4) : 32;  // 4 grid steps: whole-degree labels
-  drawChart({box: "env-box", from: r.from, to: r.to, rows,
+  drawChart({box: "env-box", from: r.from, to: r.to, rows, gap: r.gap,  // room rows are thinned: the API knows how far apart
     series: [{key: "t", cls: "temp", color: "#ff9f43", axis: "l", min: tmin, max: tmax, unit: "°", name: "у кімнаті", digits: 1,
               alsoKeys: ["p"]},
              {key: "out", cls: "outt", color: "#c58cff", axis: "l", min: tmin, max: tmax, unit: "°", name: "надворі", digits: 1,
