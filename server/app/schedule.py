@@ -1,6 +1,6 @@
 """Official outage schedules (DTEK), for comparing with what really happened.
 
-Source: github.com/Baskerville42/outage-data-ua (MIT) — a bot copies the hourly schedules from the
+Source: github.com/uapowerguardkit/outage-data-ua (MIT) — a bot copies the hourly schedules from the
 DTEK websites into data/<region>.json every few minutes. We use the "fact" part: the schedule for
 today and (in the evening) tomorrow, per group, e.g. "GPV4.2" = черга 4.2.
 
