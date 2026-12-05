@@ -27,8 +27,11 @@ release list every 10 minutes).
   POST wipes the Wi-Fi networks and the URL — there, only use the full form in a browser.
 - First flash of 0.7.0: USB (`--upload-port COM16`) or `-e ota` over the village Wi-Fi. Remote OTA only works
   once 0.7.0 with `public.key` is on the board.
-- A new firmware goes to the village only after it ran on the board while Roman is next to it: ESP8266 has no
-  rollback, a broken Wi-Fi or command path means a trip to the village.
+- A new firmware goes to the village only after it ran on the board while Roman is next to it (Roman may decide
+  otherwise for a given release). Since 0.8.1 the golden copy (`golden.cpp`) brings the board back from a version
+  that never confirms (15 min without a heartbeat and commands, or 3 starts). It does not help after the
+  confirmation, nor with a version that dies before `goldenBoot()` or breaks it: code that runs only later or only
+  during failures is not covered, and a broken Wi-Fi or command path then means a trip to the village.
 - Do not open ports anywhere (router, VPS). Everything is outgoing-only by design.
 - Builds with `-DSVITLO_TEST_CRASH` / `-DSVITLO_TEST_NO_WIFI` exist only to test the return to the golden copy
   (`golden.cpp`): use a throw-away version like `0.8.0.1`, upload locally, never attach them to a release.

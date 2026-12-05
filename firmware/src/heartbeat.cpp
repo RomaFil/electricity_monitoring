@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "golden.h"
+#include "netdiag.h"
 #include "ota.h"
 #include "sensors.h"
 #include "state.h"
@@ -92,6 +93,7 @@ static String body() {
   b += WiFi.BSSIDstr();
   b += F("\",\"ch\":");
   b += WiFi.channel();
+  b += netdiagJson();     // why heartbeats failed ("out") and what the network looks like when fine ("base")
   b += F(",\"rst\":\"");  // why this start happened (an exception shows a crash before it)
   b += jsonEsc(resetText());
   b += F("\",\"fw\":\"" FW_VERSION "\"}");
@@ -160,6 +162,7 @@ bool heartbeatSend() {
     st.failsInRow++;
     st.failsTotal++;
   }
+  netdiagResult(ok, st.lastError.c_str());
   http.end();
   Serial.printf("heartbeat %s: %d %s\n", ok ? "ok" : "FAIL", code, st.lastError.c_str());
   return ok;
@@ -171,5 +174,6 @@ void heartbeatLoop() {
   // Right after connecting send at once; after a failure retry sooner (15 s), not after a full interval.
   uint32_t wait = st.failsInRow ? 15000UL : st.cfg.intervalS * 1000UL;
   if (st.lastAttemptMs && now - st.lastAttemptMs < wait) return;
-  heartbeatSend();
+  bool ok = heartbeatSend();
+  netdiagAfterHeartbeat(ok);  // outside heartbeatSend: its TLS client is freed by now
 }

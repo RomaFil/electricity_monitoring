@@ -75,6 +75,30 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([r["ts"] for r in out if r["ac"] == 0], outage)
         self.assertLessEqual(len(out), 760)  # still thinned to ~600 points for the chart
 
+    def test_sensor_rows_stay_connected_after_thinning(self):
+        """The chart breaks a line when two rows are farther apart than "gap". Thinning a month to ~600
+        points spreads them over an hour apart, so "gap" has to grow with it, and a real hole must still
+        be longer than "gap"."""
+        import time
+        from app import db
+        now = int(time.time())
+        con = db.connect()
+        for ts in range(now - 30 * 86400, now, 310):
+            if not now - 16 * 3600 < ts < now - 10 * 3600:  # 6 h without the board
+                db.add_sample(con, ts, {"t": 5.0, "h": 70, "p": 1010})
+        con.commit()
+        newest = con.execute("SELECT MAX(ts) FROM sensor_samples").fetchone()[0]
+        con.close()
+        for hours in (24, 168, 720):
+            with self.subTest(hours=hours):
+                r = self.c.get(f"/api/sensors?hours={hours}").json()
+                ts = [x["ts"] for x in r["rows"]]
+                holes = [b - a for a, b in zip(ts, ts[1:]) if b - a > r.get("gap", 1800)]
+                self.assertEqual(len(holes), 1, f"{len(holes)} of {len(ts) - 1} neighbours are not connected")
+                self.assertGreaterEqual(holes[0], 6 * 3600)
+                self.assertLessEqual(len(ts), 602)  # still thinned for the chart
+                self.assertEqual(ts[-1], newest)
+
     def test_bad_power_body_is_400_and_unknown_events_are_acked(self):
         h = {"X-Device-Key": TOKEN}
         self.assertEqual(self.c.post("/api/power", headers=h, json=[1, 2]).status_code, 400)
